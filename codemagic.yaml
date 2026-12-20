@@ -1,0 +1,51 @@
+workflows:
+  convert-6s-coreml:
+    name: Convert HTDemucs 6s to CoreML
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      vars:
+        # Optional: set HF_TOKEN (Secure) and HF_REPO_ID (e.g. yourname/retrine-stage-6s)
+        # in Codemagic UI to auto-upload straight to Hugging Face.
+        HF_REPO_ID: ""
+    scripts:
+      - name: Install Python dependencies
+        script: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip install --upgrade pip
+          pip install "torch<2.6" "torchaudio<2.6" demucs "coremltools>=8.0" huggingface_hub
+      - name: Convert HTDemucs 6s to CoreML
+        script: |
+          source .venv/bin/activate
+          python3 convert_6s.py
+      - name: Compile .mlmodelc & zip
+        script: |
+          mkdir -p build
+          xcrun coremlcompiler compile separator-6s.mlpackage build/
+          cd build
+          zip -r ../separator-6s.mlmodelc.zip separator-6s.mlmodelc
+          cd ..
+          ls -lh separator-6s.mlmodelc.zip
+          shasum -a 256 separator-6s.mlmodelc.zip
+      - name: Upload to Hugging Face (if configured)
+        script: |
+          if [ -n "$HF_TOKEN" ] && [ -n "$HF_REPO_ID" ]; then
+            source .venv/bin/activate
+            python3 - << 'EOF'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          api.upload_file(
+              path_or_fileobj="separator-6s.mlmodelc.zip",
+              path_in_repo="separator-6s.mlmodelc.zip",
+              repo_id=os.environ["HF_REPO_ID"],
+              repo_type="model",
+          )
+          print(f"Direct URL: https://huggingface.co/{os.environ['HF_REPO_ID']}/resolve/main/separator-6s.mlmodelc.zip")
+          EOF
+          else
+            echo "Skipping HF upload (HF_TOKEN or HF_REPO_ID not set)."
+          fi
+    artifacts:
+      - separator-6s.mlmodelc.zip
