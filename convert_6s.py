@@ -182,13 +182,12 @@ class HTDemucs6sCoreML(nn.Module):
                     skip_t = saved_t.pop(-1)
                     xt, _ = tdec(xt, skip_t, length_t)
 
-        # Reshape and denormalize frequency output
+        # Reshape and denormalize frequency output (keep rank <= 5 for Core ML)
         f_bins = self.nfft // 2
         x = x.reshape(b, self.sources, self.channels * 2, f_bins, self.le)
         x = x * std[:, None] + mean[:, None]
-        x = x.reshape(b, self.sources, self.channels, 2, f_bins, self.le)
-        out_r = x[:, :, :, 0, :, :]
-        out_i = x[:, :, :, 1, :, :]
+        out_r = x[:, :, 0::2, :, :]
+        out_i = x[:, :, 1::2, :, :]
         freq_wav = self._ispec(out_r, out_i)
 
         # Reshape and denormalize time output
