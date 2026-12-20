@@ -3,11 +3,6 @@ workflows:
     name: Convert HTDemucs 6s to CoreML
     instance_type: mac_mini_m2
     max_build_duration: 60
-    environment:
-      vars:
-        # Optional: set HF_TOKEN (Secure) and HF_REPO_ID (e.g. yourname/retrine-stage-6s)
-        # in Codemagic UI to auto-upload straight to Hugging Face.
-        HF_REPO_ID: ""
     scripts:
       - name: Install Python dependencies
         script: |
