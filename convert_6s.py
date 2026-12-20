@@ -198,6 +198,15 @@ class HTDemucs6sCoreML(nn.Module):
         return xt + freq_wav
 
 
+def disable_mha_fastpath(model: nn.Module):
+    """Disable PyTorch native MHA fast-path so tracing emits standard CoreML-compatible ops."""
+    if hasattr(torch.backends, "mha") and hasattr(torch.backends.mha, "set_fastpath_enabled"):
+        torch.backends.mha.set_fastpath_enabled(False)
+    for mod in model.modules():
+        if hasattr(mod, "enable_nested_tensor"):
+            mod.enable_nested_tensor = False
+
+
 def install_coreml_cast_patch():
     """Fixes coremltools _cast crash when NumPy receives a 1-element 1D array."""
     orig_cast = ct_torch_ops._cast
@@ -222,14 +231,18 @@ def install_coreml_cast_patch():
 
 
 def main():
+    disable_mha_fastpath(nn.Identity())
+
     print("Loading htdemucs_6s from PyTorch...", flush=True)
     bag = get_model("htdemucs_6s")
     base_model = bag.models[0] if hasattr(bag, "models") else bag
     base_model.eval()
+    disable_mha_fastpath(base_model)
     print(f"Stem order: {list(base_model.sources)}", flush=True)
 
     wrapper = HTDemucs6sCoreML(base_model)
     wrapper.eval()
+    disable_mha_fastpath(wrapper)
 
     example = torch.zeros(1, 2, SEGMENT_SAMPLES, dtype=torch.float32)
 
