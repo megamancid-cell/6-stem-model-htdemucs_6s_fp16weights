@@ -6,7 +6,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import coremltools as ct
-from coremltools.converters.mil.builder import Builder as mb
+from coremltools.converters.mil import Builder as mb
 from coremltools.converters.mil.frontend.torch import ops as ct_torch_ops
 from demucs.pretrained import get_model
 
